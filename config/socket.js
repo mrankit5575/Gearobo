@@ -1,16 +1,19 @@
-let io ;
+ const { Server } = require("socket.io");
 
-module.exports = {
-    init:(server)=>{
-        io = require("socket.io")(server , {
-            cors:{
-                origin:"*"
-            }
-        })
-        return io ;
-    }
-}
-getIO : ()=>{
-    if(!io) throw new Error('socket not intialized')
-        return io ;
-}
+let io;
+
+const initSocket = (server) => {
+  io = new Server(server, {
+    cors: { origin: "*" }
+  });
+
+  io.on("connection", (socket) => {
+    console.log("Client connected:", socket.id);
+  });
+};
+
+const emitOrderUpdate = (data) => {
+  io.emit("order_status_updated", data);
+};
+
+module.exports = { initSocket, emitOrderUpdate };

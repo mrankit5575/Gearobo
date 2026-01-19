@@ -1,23 +1,14 @@
-require("dotenv").config();
-const http  = require("http")
-
-const app = require("./app")
-const connectDB = require("./config/db")
-const socket = require("./config/socket");
-const Product = require("./models/Product");
-// const { log } = require("c??onsole");
+ require("dotenv").config();
+const http = require("http");
+const app = require("./app");
+const connectDB = require("./config/db");
+const { initSocket } = require("./config/socket");
 
 const server = http.createServer(app);
-socket.init(server) ;
 
-connectDB()
+connectDB();
+initSocket(server);
 
-app.get("/" , (req , res)=>{
-    res.send("application is running")
-})
-
-
-server.listen(process.env.PORT , ()=>{
-    console.log('server is running');
-    
-})
+server.listen(process.env.PORT, () => {
+  console.log("Server running on port", process.env.PORT);
+});
