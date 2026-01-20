@@ -1,58 +1,62 @@
- const express = require("express");
-const { paypal, client } = require("../config/paypal");
+const express = require("express");
+const router = express.Router();
+const mongoose = require("mongoose");
 const Order = require("../models/Order");
 
-const router = express.Router();
+const checkoutNodeJssdk = require("@paypal/checkout-server-sdk");
+const { client } = require("../config/paypal");
 
-// 1️⃣ Create PayPal Order
 router.post("/paypal/create", async (req, res) => {
-  const { orderId } = req.body;
+  try {
+    console.log("PAYPAL CREATE ROUTE HIT");  
 
-  const order = await Order.findById(orderId);
-  if (!order) {
-    return res.status(404).json({ message: "Order not found" });
-  }
+    const { mongoId } = req.body;
 
-  const request = new paypal.orders.OrdersCreateRequest();
-  request.prefer("return=representation");
-  request.requestBody({
-    intent: "CAPTURE",
-    purchase_units: [
-      {
-        reference_id: orderId,
-        amount: {
-          currency_code: "USD",
-          value: (order.amount / 83).toFixed(2) // INR → USD approx
+    if (!mongoose.Types.ObjectId.isValid(mongoId)) {
+      return res.status(400).json({ message: "Invalid mongoId" });
+    }
+
+    const order = await Order.findById(mongoId);
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    console.log("ORDER FOUND, AMOUNT:", order.amount);
+
+    const request = new checkoutNodeJssdk.orders.OrdersCreateRequest();
+    request.prefer("return=representation");
+    request.requestBody({
+      intent: "CAPTURE",
+      purchase_units: [
+        {
+          reference_id: mongoId,
+          amount: {
+            currency_code: "USD",
+            value: (order.amount / 83).toFixed(2)
+          }
         }
-      }
-    ]
-  });
+      ]
+    });
 
-  const response = await client.execute(request);
-  res.json(response.result);
-});
+    const response = await client.execute(request);
 
+    console.log("PAYPAL RESPONSE:", response.result);
 
-// 2️⃣ Capture Payment
-router.post("/paypal/capture", async (req, res) => {
-  const { paypalOrderId } = req.body;
+    const approveLink = response.result.links.find(
+      (l) => l.rel === "approve"
+    );
 
-  const request = new paypal.orders.OrdersCaptureRequest(paypalOrderId);
-  request.requestBody({});
-
-  const capture = await client.execute(request);
-
-  const referenceId =
-    capture.result.purchase_units[0].reference_id;
-
-  await Order.findByIdAndUpdate(referenceId, {
-    status: "paid"
-  });
-
-  res.json({
-    message: "Payment successful",
-    status: "paid"
-  });
+    res.json({
+      paypalOrderId: response.result.id,
+      approveLink: approveLink.href
+    });
+  } catch (err) {
+    console.error(" PAYPAL ERROR:", err);
+    res.status(500).json({
+      message: "PayPal error",
+      error: err.message
+    });
+  }
 });
 
 module.exports = router;

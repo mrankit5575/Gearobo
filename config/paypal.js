@@ -1,10 +1,10 @@
- const paypal = require("@paypal/checkout-server-sdk");
+const checkoutNodeJssdk = require("@paypal/checkout-server-sdk");
 
-const environment = new paypal.core.SandboxEnvironment(
+const environment = new checkoutNodeJssdk.core.SandboxEnvironment(
   process.env.PAYPAL_CLIENT_ID,
   process.env.PAYPAL_CLIENT_SECRET
 );
 
-const client = new paypal.core.PayPalHttpClient(environment);
+const client = new checkoutNodeJssdk.core.PayPalHttpClient(environment);
 
-module.exports = { paypal, client };
+module.exports = { client };
